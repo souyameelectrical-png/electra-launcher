@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">Electra</string>
+    <string name="open_car">Tap the car to open</string>
+    <string name="search_apps">Search apps</string>
+    <string name="no_apps">No matching apps</string>
+    <string name="loading_apps">Loading apps…</string>
+    <string name="settings">Settings</string>
+    <string name="sound">Door sound</string>
+    <string name="car_color">Car color</string>
+    <string name="done">Done</string>
+    <string name="black">Obsidian</string>
+    <string name="pearl">Pearl</string>
+    <string name="graphite">Graphite</string>
+    <string name="burgundy">Burgundy</string>
+    <string name="unable_to_launch">%1$s could not be opened</string>
+</resources>
