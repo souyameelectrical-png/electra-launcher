@@ -7,9 +7,12 @@ side door, installed-app grid, app search, and optional sound and finish setting
 
 Open this directory in Android Studio (Android Gradle Plugin 8.7.3, JDK 17+,
 Android SDK Platform 35), sync Gradle, then run the `app` configuration on a
-device or emulator (Android 8.0+). Press Home and choose **Electra** to set it
-as the default launcher. English and Arabic follow the device or app language;
-Android 13+ exposes the app-language picker in system settings.
+device or emulator (Android 8.0+). The app drawer displays **Electra** with its
+launcher icon. Tap **Set as home** to request the Android Home role on Android
+10+, or open Home settings on older Android versions. You can also select
+Electra from the system's Home app settings. English and Arabic follow the
+device or app language; Android 13+ exposes the app-language picker in system
+settings.
 
 ## Vehicle assets
 

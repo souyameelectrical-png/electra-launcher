@@ -13,4 +13,6 @@
     <string name="graphite">Graphite</string>
     <string name="burgundy">Burgundy</string>
     <string name="unable_to_launch">%1$s could not be opened</string>
+    <string name="set_as_home">Set as home</string>
+    <string name="home_settings_unavailable">Could not open Home settings</string>
 </resources>

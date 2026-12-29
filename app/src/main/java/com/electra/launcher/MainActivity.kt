@@ -6,14 +6,19 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.app.role.RoleManager
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Bundle
+import android.os.Build
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -154,6 +159,9 @@ private fun ElectraHome() {
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val homeRoleRequest = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {}
     var isOpen by remember { mutableStateOf(false) }
     var appsVisible by remember { mutableStateOf(false) }
     var settingsVisible by remember { mutableStateOf(false) }
@@ -236,7 +244,34 @@ private fun ElectraHome() {
                     Spacer(Modifier.width(12.dp))
                     BatteryIndicator(batteryLevel)
                 }
-                SettingsButton(onClick = { settingsVisible = true })
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SetAsHomeButton {
+                        val roleManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            context.getSystemService(RoleManager::class.java)
+                        } else {
+                            null
+                        }
+                        val intent = if (
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                            roleManager?.isRoleAvailable(RoleManager.ROLE_HOME) == true
+                        ) {
+                            roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME)
+                        } else {
+                            Intent(Settings.ACTION_HOME_SETTINGS)
+                        }
+                        try {
+                            homeRoleRequest.launch(intent)
+                        } catch (_: ActivityNotFoundException) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.home_settings_unavailable),
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    SettingsButton(onClick = { settingsVisible = true })
+                }
             }
             Spacer(Modifier.height(17.dp))
             SearchBox(
@@ -386,6 +421,21 @@ private fun ElectraHome() {
             )
         }
     }
+}
+
+@Composable
+private fun SetAsHomeButton(onClick: () -> Unit) {
+    Text(
+        text = stringResource(R.string.set_as_home),
+        color = Color.White,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.White.copy(alpha = 0.1f))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 11.dp)
+    )
 }
 
 @Composable

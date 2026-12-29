@@ -13,4 +13,6 @@
     <string name="graphite">رمادي فحمي</string>
     <string name="burgundy">عنابي</string>
     <string name="unable_to_launch">تعذّر فتح %1$s</string>
+    <string name="set_as_home">تعيين كشاشة رئيسية</string>
+    <string name="home_settings_unavailable">تعذّر فتح إعدادات الشاشة الرئيسية</string>
 </resources>
