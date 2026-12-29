@@ -1,64 +1,45 @@
 package com.electra.launcher
 
-import android.content.ActivityNotFoundException
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.content.pm.PackageManager
-import android.app.role.RoleManager
+import android.os.Bundle
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.MediaPlayer
 import android.media.AudioTrack
-import android.os.Bundle
-import android.os.Build
-import android.provider.Settings
-import android.widget.Toast
+import android.speech.tts.TextToSpeech
+import android.view.HapticFeedbackConstants
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -66,874 +47,917 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
-import androidx.core.graphics.drawable.toBitmap
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
-import java.util.Date
+import com.electra.launcher.engine.Card
+import com.electra.launcher.engine.GameMode
+import com.electra.launcher.engine.GameState
+import com.electra.launcher.engine.RondaRules
+import com.electra.launcher.engine.Side
+import com.electra.launcher.engine.Suit
 import java.util.Locale
 import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.random.Random
 
-private data class LauncherApp(
-    val label: String,
-    val packageName: String,
-    val icon: ImageBitmap
-)
-
-private data class CarFinish(
-    val nameResource: Int,
-    val color: Color
-)
-
-private val carFinishes = listOf(
-    CarFinish(R.string.black, Color(0xFF343941)),
-    CarFinish(R.string.pearl, Color(0xFFB9BBC0)),
-    CarFinish(R.string.graphite, Color(0xFF525B63)),
-    CarFinish(R.string.burgundy, Color(0xFF713C43))
-)
-
+private val Cream = Color(0xFFF5E8C9)
+private val Gold = Color(0xFFD7B46A)
+private val Emerald = Color(0xFF177451)
+private val Ink = Color(0xFF1E211E)
+private val Walnut = Color(0xFF4B291C)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.rgb(9, 11, 15)
-        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
-        }
+        window.statusBarColor = android.graphics.Color.rgb(35, 23, 17)
+        window.navigationBarColor = android.graphics.Color.rgb(35, 23, 17)
         setContent {
             MaterialTheme {
-                ElectraHome()
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    RondaApp()
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ElectraHome() {
+private fun RondaApp() {
     val context = LocalContext.current
+    val view = LocalView.current
     val preferences = remember {
-        context.getSharedPreferences("electra_settings", Context.MODE_PRIVATE)
+        context.getSharedPreferences("ronda_settings", android.content.Context.MODE_PRIVATE)
     }
-    val scope = rememberCoroutineScope()
-    val focusManager = LocalFocusManager.current
-    val keyboard = LocalSoftwareKeyboardController.current
-    val homeRoleRequest = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) {}
-    var isOpen by remember { mutableStateOf(false) }
-    var appsVisible by remember { mutableStateOf(false) }
-    var settingsVisible by remember { mutableStateOf(false) }
-    var soundEnabled by remember { mutableStateOf(preferences.getBoolean("sound", true)) }
-    var finishIndex by remember {
-        mutableIntStateOf(preferences.getInt("finish", 0).coerceIn(carFinishes.indices))
+    var target by remember { mutableIntStateOf(preferences.getInt("target", 41)) }
+    var mode by remember {
+        mutableStateOf(GameMode.entries.getOrElse(preferences.getInt("mode", 0)) { GameMode.CASUAL })
     }
-    var search by remember { mutableStateOf("") }
-    var clock by remember { mutableStateOf(currentTime()) }
-    var apps by remember { mutableStateOf<List<LauncherApp>>(emptyList()) }
-    var appsLoaded by remember { mutableStateOf(false) }
-    val batteryLevel by rememberBatteryLevel()
-    val artwork by rememberVehicleArtwork()
-    val finish = carFinishes[finishIndex]
+    var felt by remember { mutableStateOf(preferences.getBoolean("felt", false)) }
+    var sound by remember { mutableStateOf(preferences.getBoolean("sound", true)) }
+    var volume by remember { mutableFloatStateOf(preferences.getFloat("volume", 0.75f).coerceIn(0f, 1f)) }
+    var seed by remember { mutableIntStateOf(41) }
+    var game by remember { mutableStateOf(RondaRules.newGame(seed, target, mode)) }
+    var dialog by remember { mutableStateOf<DialogType?>(null) }
+    var speech by remember { mutableStateOf<TextToSpeech?>(null) }
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            clock = currentTime()
-            delay(30_000)
+    DisposableEffect(context) {
+        val tts = TextToSpeech(context) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                speech?.setLanguage(Locale("ar", "MA"))
+            }
         }
-    }
-    LaunchedEffect(context) {
-        apps = withContext(Dispatchers.IO) { loadLauncherApps(context) }
-        appsLoaded = true
-    }
-    LaunchedEffect(search) {
-        if (search.isNotBlank()) isOpen = true
-    }
-    LaunchedEffect(isOpen) {
-        if (isOpen) {
-            delay(380)
-            appsVisible = true
-        } else {
-            appsVisible = false
+        speech = tts
+        onDispose {
+            tts.stop()
+            tts.shutdown()
+            speech = null
         }
     }
 
-    BackHandler(enabled = settingsVisible || isOpen) {
-        if (settingsVisible) settingsVisible = false else isOpen = false
-        focusManager.clearFocus()
-        keyboard?.hide()
+    LaunchedEffect(seed) {
+        kotlinx.coroutines.delay(700)
+        if (sound) speak(context, speech, "السلام عليكم", volume)
     }
+
+    LaunchedEffect(game.history.firstOrNull(), game.round, game.isFinished, sound, volume) {
+        val newest = game.history.firstOrNull().orEmpty()
+        if (sound && newest.isNotEmpty()) {
+            when {
+                game.isFinished -> speak(context, speech, "على سلامتك", volume)
+                newest.contains("ميسا") -> speak(context, speech, "ميسا", volume)
+                newest.contains("ترينغا") -> speak(context, speech, "ترينغا", volume)
+                newest.contains("روندا") -> speak(context, speech, "روندا", volume)
+            }
+        }
+    }
+
+    LaunchedEffect(game.sideToPlay, game.playerHand.size, game.opponentHand.size, game.round, mode) {
+        if (!game.isFinished && mode != GameMode.LOCAL && game.sideToPlay == Side.OPPONENT) {
+            kotlinx.coroutines.delay(650)
+            val aiIndex = RondaRules.bestMove(game)
+            val captures = game.table.any { it.rank == game.opponentHand[aiIndex].rank }
+            if (sound) playCardSfx(context, captures, volume)
+            val turn = RondaRules.play(game, aiIndex)
+            game = turn.state
+        }
+    }
+
+    BackHandler(enabled = dialog != null) { dialog = null }
 
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF101319), Color(0xFF090B0F), Color(0xFF050608))
-                )
+                if (felt) Brush.verticalGradient(listOf(Color(0xFF0A6045), Color(0xFF043A2B), Color(0xFF022E23)))
+                else Brush.verticalGradient(listOf(Color(0xFF74462C), Walnut, Color(0xFF281711)))
             )
             .safeDrawingPadding()
-            .pointerInput(isOpen) {
-                var startedInAppPanel = false
-                detectVerticalDragGestures(
-                    onDragStart = { startedInAppPanel = it.y > size.height * 0.58f },
-                    onVerticalDrag = { change, dragAmount ->
-                        if (isOpen && !startedInAppPanel && dragAmount > 10f) {
-                            isOpen = false
-                            change.consume()
-                        }
-                    }
-                )
-            }
     ) {
-        val screenHeight = maxHeight
+        val cardWidth = (maxWidth * 0.205f).coerceIn(64.dp, 88.dp)
+        val cardHeight = cardWidth * 1.48f
+        val borderWidth = if (maxWidth < 380.dp) 13.dp else 18.dp
+        ZelligeEdge(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(borderWidth))
+        ZelligeEdge(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(borderWidth))
+
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
-                .padding(start = 22.dp, end = 22.dp, top = 14.dp)
+                .fillMaxSize()
+                .padding(horizontal = borderWidth + 7.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(clock, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Light)
-                    Spacer(Modifier.width(12.dp))
-                    BatteryIndicator(batteryLevel)
+            TopHud(
+                game = game,
+                sound = sound,
+                onSound = {
+                    sound = !sound
+                    preferences.edit().putBoolean("sound", sound).apply()
+                },
+                onRules = { dialog = DialogType.RULES },
+                onHistory = { dialog = DialogType.HISTORY },
+                onSettings = { dialog = DialogType.SETTINGS },
+                onNewGame = {
+                    seed++
+                    game = RondaRules.newGame(seed, target, mode)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SetAsHomeButton {
-                        val roleManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                            context.getSystemService(RoleManager::class.java)
-                        } else {
-                            null
-                        }
-                        val intent = if (
-                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-                            roleManager?.isRoleAvailable(RoleManager.ROLE_HOME) == true
-                        ) {
-                            roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME)
-                        } else {
-                            Intent(Settings.ACTION_HOME_SETTINGS)
-                        }
-                        try {
-                            homeRoleRequest.launch(intent)
-                        } catch (_: ActivityNotFoundException) {
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.home_settings_unavailable),
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    SettingsButton(onClick = { settingsVisible = true })
-                }
-            }
-            Spacer(Modifier.height(17.dp))
-            SearchBox(
-                value = search,
-                onValueChange = { search = it },
-                onSearch = { isOpen = true }
             )
-        }
 
-        CarArtwork(
-            body = artwork.body,
-            door = artwork.door,
-            finish = finish,
-            isOpen = isOpen,
-            modifier = Modifier
-                .align(Alignment.Center)
-                .fillMaxWidth()
-                .height((screenHeight * 0.44f).coerceIn(230.dp, 390.dp))
-                .clickable(role = Role.Button) {
-                    val opening = !isOpen
-                    isOpen = opening
-                    if (opening && soundEnabled) DoorSound.play(scope)
-                    if (opening) {
-                        focusManager.clearFocus()
-                        keyboard?.hide()
-                    }
-                }
-        )
+            Spacer(Modifier.height(12.dp))
+            OpponentArea(game = game, cardWidth = cardWidth, cardHeight = cardHeight)
+            Spacer(Modifier.height(10.dp))
 
-        AnimatedVisibility(
-            visible = !isOpen,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 22.dp),
-            enter = fadeIn(tween(300)),
-            exit = fadeOut(tween(180))
-        ) {
-            Text(
-                text = stringResource(R.string.open_car),
-                color = Color.White.copy(alpha = 0.64f),
-                fontSize = 13.sp,
-                letterSpacing = 1.1.sp
-            )
-        }
-
-        val filteredApps = remember(apps, search) {
-            if (search.isBlank()) apps
-            else apps.filter { it.label.contains(search.trim(), ignoreCase = true) }
-        }
-        AnimatedVisibility(
-            visible = appsVisible,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(start = 17.dp, end = 17.dp, bottom = 14.dp),
-            enter = slideInVertically(
-                animationSpec = tween(420, easing = FastOutSlowInEasing),
-                initialOffsetY = { it }
-            ) + fadeIn(tween(300))
-        ) {
-            val keyboard = LocalSoftwareKeyboardController.current
-            Surface(
-                color = Color(0xD9181B21),
-                shape = RoundedCornerShape(25.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.11f)),
+            Box(
                 modifier = Modifier
+                    .weight(1f)
                     .fillMaxWidth()
-                    .heightIn(max = screenHeight * 0.43f)
-            ) {
-                if (filteredApps.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(28.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = stringResource(if (appsLoaded) R.string.no_apps else R.string.loading_apps),
-                            color = Color.White.copy(alpha = 0.7f),
-                            fontSize = 14.sp
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            if (felt) listOf(Color(0xFF0B664A).copy(alpha = 0.62f), Color(0xFF053C2E).copy(alpha = 0.28f))
+                            else listOf(Color(0xFF9C653C).copy(alpha = 0.24f), Color(0xFF1D100B).copy(alpha = 0.2f))
                         )
-                    }
-                } else {
-                    LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 72.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        itemsIndexed(filteredApps, key = { _, app -> app.packageName }) { appIndex, app ->
-                            AnimatedVisibility(
-                                visible = true,
-                                enter = fadeIn(tween(260, delayMillis = (appIndex * 26).coerceAtMost(360))) +
-                                    scaleIn(tween(340, delayMillis = (appIndex * 26).coerceAtMost(360))) +
-                                    slideInVertically(
-                                        animationSpec = tween(
-                                            380,
-                                            delayMillis = (appIndex * 26).coerceAtMost(360),
-                                            easing = FastOutSlowInEasing
-                                        ),
-                                        initialOffsetY = { it / 2 }
-                                    )
+                    )
+                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(24.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                TabletopGrain(felt = felt)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "الجولة ${game.round}",
+                        color = Cream.copy(alpha = 0.78f),
+                        fontSize = 12.sp,
+                        letterSpacing = 2.sp
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            DeckStack(
+                                count = game.cardsRemaining,
+                                width = cardWidth * 0.73f,
+                                height = cardHeight * 0.78f
+                            )
+                            Row(
+                                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                AppTile(app) {
-                                    val launchIntent = context.packageManager
-                                        .getLaunchIntentForPackage(app.packageName)
-                                        ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    if (launchIntent == null) {
-                                        Toast.makeText(
-                                            context,
-                                            context.getString(R.string.unable_to_launch, app.label),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    } else {
-                                        try {
-                                            context.startActivity(launchIntent)
-                                        } catch (_: ActivityNotFoundException) {
-                                            Toast.makeText(
-                                                context,
-                                                context.getString(R.string.unable_to_launch, app.label),
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        }
-                                    }
+                                game.table.forEach { card ->
+                                    PlayingCard(card, cardWidth * 0.88f, cardHeight * 0.88f)
+                                }
+                                if (game.table.isEmpty()) {
+                                    Text("الطاولة خاوْية", color = Cream.copy(alpha = 0.6f), fontSize = 12.sp)
                                 }
                             }
                         }
                     }
+                    Spacer(Modifier.height(14.dp))
+                    AnimatedVisibility(visible = game.announcement != null) {
+                        Text(
+                            text = game.announcement.orEmpty(),
+                            color = Cream,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(30.dp))
+                                .background(Emerald.copy(alpha = 0.95f))
+                                .border(1.dp, Gold.copy(alpha = 0.85f), RoundedCornerShape(30.dp))
+                                .padding(horizontal = 17.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+                if (game.isFinished) {
+                    GameOverOverlay(
+                        playerWon = game.playerScore > game.opponentScore,
+                        tied = game.playerScore == game.opponentScore,
+                        onRematch = {
+                            seed++
+                            game = RondaRules.newGame(seed, target, mode)
+                        }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+            PlayerArea(
+                game = game,
+                cardWidth = cardWidth,
+                cardHeight = cardHeight,
+                localMode = mode == GameMode.LOCAL,
+                onPlay = { index ->
+                    if (!game.isFinished && game.activeHand.indices.contains(index)) {
+                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        if (sound) {
+                            val captures = game.table.any { it.rank == game.activeHand[index].rank }
+                            playCardSfx(context, captures, volume)
+                        }
+                        game = RondaRules.play(game, index).state
+                    }
+                }
+            )
+            Spacer(Modifier.height(6.dp))
+            BottomHud(game, mode)
+        }
+    }
+
+    when (dialog) {
+        DialogType.RULES -> InfoDialog(
+            title = "قواعد الروندة",
+            body = "كل لاعب كيلعب بثلاثة ديال الوراق. لعب ورقة بنفس الرقم باش تاخذها هي والوراق المتتابعة اللي من بعدها: مثلا ٥ كتاخذ ٥ و٦ و٧. إلا ماكان حتى تطابق، خلي الورقة فالطابلة.\n\nروندا: جوج بحال بحال فالتوزيعة (+١). ترينغا: ثلاثة بحال بحال (+٥). ميسا: تصفية الطابلة (+٥). مينتا: تطابق مع ورقة فالطابلة (+١). آخر لقطة كتزيد ورقة الطابلة ونقطة.",
+            onDismiss = { dialog = null }
+        )
+        DialogType.HISTORY -> InfoDialog(
+            title = "سجل اللعب",
+            body = game.history.take(16).ifEmpty { listOf("مازال ما كاين حتى لعب.") }.joinToString("\n"),
+            onDismiss = { dialog = null }
+        )
+        DialogType.SETTINGS -> SettingsDialog(
+            mode = mode,
+            target = target,
+            felt = felt,
+            volume = volume,
+            onMode = {
+                mode = it
+                preferences.edit().putInt("mode", it.ordinal).apply()
+                seed++
+                game = RondaRules.newGame(seed, target, mode)
+            },
+            onTarget = {
+                target = it
+                preferences.edit().putInt("target", it).apply()
+                seed++
+                game = RondaRules.newGame(seed, target, mode)
+            },
+            onFelt = {
+                felt = it
+                preferences.edit().putBoolean("felt", it).apply()
+            },
+            onVolume = {
+                volume = it
+                preferences.edit().putFloat("volume", it).apply()
+            },
+            onDismiss = { dialog = null }
+        )
+        null -> Unit
+    }
+}
+
+private enum class DialogType { RULES, HISTORY, SETTINGS }
+
+@Composable
+private fun TopHud(
+    game: GameState,
+    sound: Boolean,
+    onSound: () -> Unit,
+    onRules: () -> Unit,
+    onHistory: () -> Unit,
+    onSettings: () -> Unit,
+    onNewGame: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color(0xE9221B16))
+            .border(1.dp, Gold.copy(alpha = 0.28f), RoundedCornerShape(20.dp))
+            .padding(horizontal = 11.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column {
+            Text("السي عبدو", color = Cream, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text("الخصم", color = Cream.copy(alpha = 0.56f), fontSize = 10.sp)
+        }
+        ScoreBadge(game.opponentScore)
+        Text(
+            "ج ${game.round}",
+            color = Gold,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color.White.copy(alpha = 0.06f))
+                .padding(horizontal = 6.dp, vertical = 6.dp)
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            HudButton(if (sound) "♫" else "♪̸", "الصوت", onSound)
+            HudButton("؟", "القواعد", onRules)
+            HudButton("☷", "السجل", onHistory)
+            HudButton("⚙", "الإعدادات", onSettings)
+            HudButton("↻", "لعبة جديدة", onNewGame)
+        }
+    }
+}
+
+@Composable
+private fun OpponentArea(game: GameState, cardWidth: Dp, cardHeight: Dp) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        repeat(3) { index ->
+            val reveal = game.mode == GameMode.LOCAL
+            val card = game.opponentHand.getOrNull(index)
+            if (reveal && card != null) {
+                PlayingCard(card, cardWidth * 0.72f, cardHeight * 0.72f)
+            } else {
+                CardBack(cardWidth * 0.72f, cardHeight * 0.72f)
+            }
+            if (index < 2) Spacer(Modifier.width(6.dp))
+        }
+    }
+}
+
+@Composable
+private fun PlayerArea(
+    game: GameState,
+    cardWidth: Dp,
+    cardHeight: Dp,
+    localMode: Boolean,
+    onPlay: (Int) -> Unit
+) {
+    val hand = game.activeHand
+    val canPlay = !game.isFinished && (localMode || game.sideToPlay == Side.PLAYER)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(cardHeight + 10.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            hand.forEachIndexed { index, card ->
+                val lift by animateFloatAsState(
+                    targetValue = if (canPlay) 1f else 0f,
+                    animationSpec = tween(260, easing = FastOutSlowInEasing),
+                    label = "card-lift-$index"
+                )
+                Box(modifier = Modifier.padding(horizontal = 3.dp).graphicsLift(lift)) {
+                    PlayingCard(
+                        card = card,
+                        width = cardWidth,
+                        height = cardHeight,
+                        highlighted = canPlay && game.table.any { it.rank == card.rank },
+                        enabled = canPlay,
+                        onClick = { if (canPlay) onPlay(index) }
+                    )
+                }
+            }
+            if (hand.isEmpty() && !game.isFinished) {
+                Text("استنى التوزيعة...", color = Cream.copy(alpha = 0.68f), fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+private fun Modifier.graphicsLift(progress: Float): Modifier =
+    graphicsLayer { translationY = -6.dp.toPx() * progress }
+
+@Composable
+private fun BottomHud(game: GameState, mode: GameMode) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(Color(0xF019231C))
+            .border(1.5.dp, Emerald.copy(alpha = 0.95f), RoundedCornerShape(24.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text("♛", color = Gold, fontSize = 22.sp)
+        Column(modifier = Modifier.weight(1f).padding(start = 8.dp)) {
+            Text(
+                when {
+                    mode == GameMode.LOCAL && game.sideToPlay == Side.OPPONENT -> "دور الخصم"
+                    mode != GameMode.LOCAL && game.sideToPlay == Side.OPPONENT -> "الخصم كيلعب"
+                    else -> "نتا"
+                },
+                color = Cream,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text("الروندة", color = Cream.copy(alpha = 0.58f), fontSize = 10.sp)
+        }
+        if (mode == GameMode.LOCAL) {
+            Text("الدور ${if (game.sideToPlay == Side.PLAYER) "ديالك" else "ديال الخصم"}", color = Cream.copy(alpha = 0.7f), fontSize = 10.sp)
+            Spacer(Modifier.width(8.dp))
+        }
+        ScoreBadge(game.playerScore)
+    }
+}
+
+@Composable
+private fun ScoreBadge(score: Int) {
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(Brush.verticalGradient(listOf(Color(0xFFF6E5B7), Color(0xFFC9A75F))))
+            .padding(horizontal = 11.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(score.toString(), color = Color(0xFF342616), fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+    }
+}
+
+@Composable
+private fun HudButton(text: String, description: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(31.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.08f))
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, color = Cream, fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun PlayingCard(
+    card: Card,
+    width: Dp,
+    height: Dp,
+    highlighted: Boolean = false,
+    enabled: Boolean = false,
+    onClick: () -> Unit = {}
+) {
+    val suitColor = when (card.suit) {
+        Suit.OROS -> Color(0xFFA9781C)
+        Suit.COPAS -> Color(0xFFAE4035)
+        Suit.ESPADAS -> Color(0xFF345A7A)
+        Suit.BASTOS -> Color(0xFF3F704B)
+    }
+    val cardShape = RoundedCornerShape(10.dp)
+    Column(
+        modifier = Modifier
+            .width(width)
+            .height(height)
+            .shadow(if (highlighted) 12.dp else 5.dp, cardShape)
+            .clip(cardShape)
+            .background(Brush.verticalGradient(listOf(Color(0xFFFFF5DC), Cream, Color(0xFFE7D6B3))))
+            .border(
+                width = if (highlighted) 2.dp else 1.dp,
+                color = if (highlighted) Gold else Color(0xFFB6A27E),
+                shape = cardShape
+            )
+            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
+            .semantics {
+                contentDescription = "${card.label} ${card.suit.arabicName}"
+                if (enabled) role = Role.Button
+            }
+            .padding(horizontal = 5.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            Text(card.label, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, lineHeight = 18.sp)
+            Spacer(Modifier.weight(1f))
+            Text(card.suit.mark, color = suitColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
+        Canvas(Modifier.weight(1f).fillMaxWidth().padding(2.dp)) {
+            drawRoundRect(
+                Color(0xFF79694E).copy(alpha = 0.75f),
+                topLeft = Offset(1.dp.toPx(), 1.dp.toPx()),
+                size = Size(size.width - 2.dp.toPx(), size.height - 2.dp.toPx()),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()),
+                style = Stroke(0.8.dp.toPx())
+            )
+            for (notch in listOf(0.18f, 0.5f, 0.82f)) {
+                drawLine(suitColor.copy(alpha = 0.72f), Offset(0f, size.height * notch), Offset(3.dp.toPx(), size.height * notch), 1.dp.toPx())
+                drawLine(suitColor.copy(alpha = 0.72f), Offset(size.width - 3.dp.toPx(), size.height * notch), Offset(size.width, size.height * notch), 1.dp.toPx())
+            }
+            val marks = if (card.rank in 10..12) 1 else card.rank.coerceAtMost(7)
+            if (card.rank in 10..12) {
+                val centerX = size.width / 2
+                val headY = size.height * 0.3f
+                drawCircle(Gold, size.minDimension * 0.09f, Offset(centerX, headY))
+                drawRoundRect(
+                    suitColor,
+                    topLeft = Offset(centerX - size.width * 0.15f, size.height * 0.42f),
+                    size = Size(size.width * 0.3f, size.height * 0.26f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx())
+                )
+                drawLine(suitColor, Offset(centerX - size.width * 0.13f, size.height * 0.49f), Offset(centerX - size.width * 0.29f, size.height * 0.63f), 2.dp.toPx())
+                drawLine(suitColor, Offset(centerX + size.width * 0.13f, size.height * 0.49f), Offset(centerX + size.width * 0.29f, size.height * 0.63f), 2.dp.toPx())
+                drawLine(Ink, Offset(centerX - size.width * 0.07f, size.height * 0.68f), Offset(centerX - size.width * 0.11f, size.height * 0.83f), 2.dp.toPx())
+                drawLine(Ink, Offset(centerX + size.width * 0.07f, size.height * 0.68f), Offset(centerX + size.width * 0.11f, size.height * 0.83f), 2.dp.toPx())
+                if (card.rank == 12) {
+                    val crown = Path().apply {
+                        moveTo(centerX - size.width * 0.12f, headY - size.height * 0.08f)
+                        lineTo(centerX - size.width * 0.08f, headY - size.height * 0.15f)
+                        lineTo(centerX, headY - size.height * 0.09f)
+                        lineTo(centerX + size.width * 0.08f, headY - size.height * 0.15f)
+                        lineTo(centerX + size.width * 0.12f, headY - size.height * 0.08f)
+                        close()
+                    }
+                    drawPath(crown, Gold)
+                }
+                if (card.rank == 11) {
+                    drawLine(Gold, Offset(centerX + size.width * 0.29f, size.height * 0.36f), Offset(centerX + size.width * 0.24f, size.height * 0.79f), 1.5.dp.toPx())
+                }
+            } else {
+                val columns = if (marks < 4) 1 else 2
+                val rows = (marks + columns - 1) / columns
+                for (index in 0 until marks) {
+                    val col = index % columns
+                    val row = index / columns
+                    val x = size.width * (if (columns == 1) 0.5f else if (col == 0) 0.33f else 0.67f)
+                    val y = size.height * ((row + 1f) / (rows + 1f))
+                    val radius = size.minDimension * 0.08f
+                    when (card.suit) {
+                        Suit.OROS -> {
+                            drawCircle(Gold, radius, Offset(x, y))
+                            drawCircle(suitColor, radius * 0.68f, Offset(x, y), style = Stroke(1.dp.toPx()))
+                        }
+                        Suit.COPAS -> {
+                            drawCircle(suitColor, radius * 0.78f, Offset(x, y - radius * 0.15f))
+                            drawCircle(suitColor, radius * 0.65f, Offset(x - radius * 0.5f, y - radius * 0.4f))
+                            drawCircle(suitColor, radius * 0.65f, Offset(x + radius * 0.5f, y - radius * 0.4f))
+                            drawLine(suitColor, Offset(x, y), Offset(x, y + radius), 1.dp.toPx())
+                        }
+                        Suit.ESPADAS -> {
+                            drawLine(suitColor, Offset(x, y - radius), Offset(x, y + radius), 2.dp.toPx())
+                            drawLine(Gold, Offset(x - radius * 0.55f, y), Offset(x + radius * 0.55f, y), 1.dp.toPx())
+                            drawCircle(suitColor, radius * 0.14f, Offset(x, y - radius))
+                        }
+                        Suit.BASTOS -> {
+                            drawLine(suitColor, Offset(x, y - radius), Offset(x, y + radius), 2.dp.toPx())
+                            drawLine(suitColor, Offset(x - radius * 0.6f, y - radius * 0.5f), Offset(x + radius * 0.6f, y - radius * 0.5f), 2.dp.toPx())
+                            drawLine(suitColor, Offset(x - radius * 0.5f, y), Offset(x + radius * 0.5f, y), 2.dp.toPx())
+                        }
+                    }
                 }
             }
         }
-
-        if (settingsVisible) {
-            SettingsDialog(
-                soundEnabled = soundEnabled,
-                finishIndex = finishIndex,
-                onSoundChange = {
-                    soundEnabled = it
-                    preferences.edit().putBoolean("sound", it).apply()
-                },
-                onFinishChange = {
-                    finishIndex = it
-                    preferences.edit().putInt("finish", it).apply()
-                },
-                onDismiss = { settingsVisible = false }
-            )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            Text(card.suit.mark, color = suitColor, fontSize = 11.sp)
+            Spacer(Modifier.weight(1f))
+            Text(card.label, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
 
 @Composable
-private fun SetAsHomeButton(onClick: () -> Unit) {
-    Text(
-        text = stringResource(R.string.set_as_home),
-        color = Color.White,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Medium,
-        modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.1f))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 11.dp)
-    )
-}
-
-@Composable
-private fun SearchBox(
-    value: String,
-    onValueChange: (String) -> Unit,
-    onSearch: () -> Unit
-) {
-    val keyboard = LocalSoftwareKeyboardController.current
-    Surface(
-        color = Color.White.copy(alpha = 0.075f),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(51.dp)
-            .clickable(onClick = onSearch)
+private fun CardBack(width: Dp, height: Dp) {
+    val shape = RoundedCornerShape(9.dp)
+    Canvas(
+        Modifier
+            .width(width)
+            .height(height)
+            .shadow(4.dp, shape)
+            .clip(shape)
+            .background(Color(0xFF162D45))
+            .padding(4.dp)
+            .border(1.dp, Color(0xFFE4DCC8), RoundedCornerShape(6.dp))
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 15.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            SearchGlyph()
-            Spacer(Modifier.width(11.dp))
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(
-                    onSearch = {
-                        onSearch()
-                        keyboard?.hide()
-                    }
-                ),
-                decorationBox = { innerTextField ->
-                    Box {
-                        if (value.isEmpty()) {
-                            Text(
-                                stringResource(R.string.search_apps),
-                                color = Color.White.copy(alpha = 0.48f),
-                                fontSize = 14.sp
-                            )
-                        }
-                        innerTextField()
-                    }
-                },
-                cursorBrush = Brush.verticalGradient(listOf(Color.White, Color.White)),
-                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun SettingsButton(onClick: () -> Unit) {
-    val label = stringResource(R.string.settings)
-    Box(
-        modifier = Modifier
-            .size(42.dp)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.075f))
-            .clickable(onClick = onClick)
-            .semantics {
-                contentDescription = label
-                role = Role.Button
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(Modifier.size(19.dp)) {
-            val center = Offset(size.width / 2f, size.height / 2f)
-            drawCircle(Color.White.copy(alpha = 0.8f), radius = size.minDimension * 0.24f, center = center, style = Stroke(1.5.dp.toPx()))
-            drawCircle(Color.White.copy(alpha = 0.8f), radius = size.minDimension * 0.09f, center = center)
-            for (index in 0..7) {
-                val angle = index * PI / 4.0
-                val start = size.minDimension * 0.34f
-                val end = size.minDimension * 0.47f
-                drawLine(
-                    Color.White.copy(alpha = 0.8f),
-                    Offset(center.x + cos(angle).toFloat() * start, center.y + sin(angle).toFloat() * start),
-                    Offset(center.x + cos(angle).toFloat() * end, center.y + sin(angle).toFloat() * end),
-                    strokeWidth = 1.5.dp.toPx()
-                )
+        drawRect(Color(0xFF203D5B))
+        val step = 9.dp.toPx()
+        var y = 0f
+        while (y < size.height) {
+            var x = 0f
+            while (x < size.width) {
+                val diamond = Path().apply {
+                    moveTo(x, y - step / 2)
+                    lineTo(x + step / 2, y)
+                    lineTo(x, y + step / 2)
+                    lineTo(x - step / 2, y)
+                    close()
+                }
+                drawPath(diamond, Color(0xFFB9C9CC).copy(alpha = 0.58f), style = Stroke(0.7.dp.toPx()))
+                x += step
             }
+            y += step
         }
+        drawRoundRect(Color(0xFFC5A45F), size = Size(size.width * 0.43f, size.height * 0.43f), topLeft = Offset(size.width * 0.285f, size.height * 0.285f), style = Stroke(1.dp.toPx()))
+        drawCircle(Color(0xFFE7DAB7), size.minDimension * 0.12f, Offset(size.width / 2, size.height / 2), style = Stroke(1.dp.toPx()))
     }
 }
 
 @Composable
-private fun SearchGlyph() {
-    Canvas(Modifier.size(19.dp)) {
-        val radius = size.minDimension * 0.3f
-        drawCircle(Color.White.copy(alpha = 0.65f), radius, Offset(size.width * 0.42f, size.height * 0.42f), style = Stroke(1.6.dp.toPx()))
-        drawLine(
-            Color.White.copy(alpha = 0.65f),
-            Offset(size.width * 0.64f, size.height * 0.64f),
-            Offset(size.width * 0.9f, size.height * 0.9f),
-            strokeWidth = 1.8.dp.toPx()
-        )
-    }
-}
-
-@Composable
-private fun BatteryIndicator(level: Int) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Canvas(Modifier.size(width = 24.dp, height = 14.dp)) {
-            val border = Color.White.copy(alpha = 0.72f)
-            drawRoundRect(border, size = Size(size.width * 0.88f, size.height), cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()), style = Stroke(1.1.dp.toPx()))
-            drawRoundRect(
-                Color.White.copy(alpha = 0.84f),
-                topLeft = Offset(2.dp.toPx(), 2.dp.toPx()),
-                size = Size((size.width * 0.8f * level.coerceIn(0, 100) / 100f).coerceAtLeast(1.dp.toPx()), size.height - 4.dp.toPx()),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.dp.toPx())
+private fun DeckStack(count: Int, width: Dp, height: Dp) {
+    Box(Modifier.width(width + 8.dp).height(height + 8.dp), contentAlignment = Alignment.Center) {
+        repeat(3) { index ->
+            Box(
+                Modifier
+                    .align(Alignment.Center)
+                    .padding(start = (index * 2).dp, top = (index * 2).dp)
+                    .width(width)
+                    .height(height)
+                    .shadow(4.dp, RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFF1C3750))
+                    .border(1.dp, Cream.copy(alpha = 0.8f), RoundedCornerShape(8.dp))
             )
-            drawRoundRect(border, topLeft = Offset(size.width * 0.9f, size.height * 0.32f), size = Size(size.width * 0.1f, size.height * 0.36f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.dp.toPx()))
         }
-        Spacer(Modifier.width(5.dp))
-        Text("$level%", color = Color.White.copy(alpha = 0.74f), fontSize = 11.sp)
+        Text(
+            count.toString(),
+            color = Cream,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp)
+        )
     }
 }
 
 @Composable
-private fun AppTile(app: LauncherApp, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 5.dp, horizontal = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Image(
-            bitmap = app.icon,
-            contentDescription = app.label,
-            modifier = Modifier
-                .size(45.dp)
-                .shadow(8.dp, RoundedCornerShape(13.dp))
-                .clip(RoundedCornerShape(13.dp))
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = app.label,
-            color = Color.White.copy(alpha = 0.9f),
-            fontSize = 10.sp,
-            maxLines = 1,
-            textAlign = TextAlign.Center
+private fun ZelligeEdge(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val tile = 18.dp.toPx()
+        drawRect(Color(0xFF143E57))
+        var y = 0f
+        while (y < size.height) {
+            val centerX = size.width / 2f
+            val diamond = Path().apply {
+                moveTo(centerX, y)
+                lineTo(centerX + size.width * 0.45f, y + tile / 2f)
+                lineTo(centerX, y + tile)
+                lineTo(centerX - size.width * 0.45f, y + tile / 2f)
+                close()
+            }
+            drawPath(diamond, if ((y / tile).toInt() % 2 == 0) Color(0xFFC66C45) else Color(0xFF1A8061))
+            drawCircle(Color(0xFFE1C57E), size.width * 0.09f, Offset(centerX, y + tile / 2f))
+            y += tile
+        }
+        drawRect(Color(0xFFD6B96E), style = Stroke(1.dp.toPx()))
+    }
+}
+
+@Composable
+private fun TabletopGrain(felt: Boolean) {
+    if (felt) return
+    Canvas(Modifier.fillMaxSize()) {
+        for (index in 0..12) {
+            val y = size.height * index / 12f
+            drawLine(
+                Color(0xFFCB8B59).copy(alpha = if (index % 3 == 0) 0.09f else 0.035f),
+                Offset(0f, y),
+                Offset(size.width, y + size.height * 0.012f),
+                strokeWidth = if (index % 3 == 0) 2.dp.toPx() else 1.dp.toPx()
+            )
+        }
+        drawRect(
+            Brush.radialGradient(
+                listOf(Color.Transparent, Color(0x700B0604)),
+                center = Offset(size.width / 2, size.height / 2),
+                radius = size.maxDimension * 0.82f
+            )
         )
     }
+}
+
+@Composable
+private fun GameOverOverlay(playerWon: Boolean, tied: Boolean, onRematch: () -> Unit) {
+    Surface(
+        color = Color(0xED1A211A),
+        shape = RoundedCornerShape(22.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Gold),
+        modifier = Modifier.padding(18.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                when {
+                    tied -> "تعادل!"
+                    playerWon -> "مبروك عليك!"
+                    else -> "الخصم ربح هاد الجولة"
+                },
+                color = Cream,
+                fontWeight = FontWeight.Bold,
+                fontSize = 19.sp
+            )
+            Spacer(Modifier.height(8.dp))
+            Text("على سلامتك", color = Gold, fontSize = 13.sp)
+            TextButton(onClick = onRematch) { Text("عاود اللعب", color = Cream) }
+        }
+    }
+}
+
+@Composable
+private fun InfoDialog(title: String, body: String, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, color = Cream) },
+        text = { Text(body, color = Cream.copy(alpha = 0.88f), lineHeight = 22.sp) },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("واخا", color = Gold) } },
+        containerColor = Color(0xFF283229)
+    )
 }
 
 @Composable
 private fun SettingsDialog(
-    soundEnabled: Boolean,
-    finishIndex: Int,
-    onSoundChange: (Boolean) -> Unit,
-    onFinishChange: (Int) -> Unit,
+    mode: GameMode,
+    target: Int,
+    felt: Boolean,
+    volume: Float,
+    onMode: (GameMode) -> Unit,
+    onTarget: (Int) -> Unit,
+    onFelt: (Boolean) -> Unit,
+    onVolume: (Float) -> Unit,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings)) },
+        title = { Text("إعدادات اللعب", color = Cream) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(stringResource(R.string.sound))
-                    Switch(checked = soundEnabled, onCheckedChange = onSoundChange)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("نمط اللعب", color = Gold, fontWeight = FontWeight.Bold)
+                SettingChoice("ساهل", mode == GameMode.CASUAL) { onMode(GameMode.CASUAL) }
+                SettingChoice("تكتيكي", mode == GameMode.TACTICAL) { onMode(GameMode.TACTICAL) }
+                SettingChoice("جوج لاعبين ف نفس الجهاز", mode == GameMode.LOCAL) { onMode(GameMode.LOCAL) }
+                Spacer(Modifier.height(4.dp))
+                Text("الهدف", color = Gold, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SettingChoice("٤١", target == 41) { onTarget(41) }
+                    SettingChoice("٦١", target == 61) { onTarget(61) }
                 }
-                Text(stringResource(R.string.car_color), style = MaterialTheme.typography.titleSmall)
-                carFinishes.forEachIndexed { index, finish ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { onFinishChange(index) }
-                            .padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            color = finish.color,
-                            shape = CircleShape,
-                            modifier = Modifier.size(22.dp),
-                            border = if (finishIndex == index) androidx.compose.foundation.BorderStroke(2.dp, Color.White) else null
-                        ) {}
-                        Spacer(Modifier.width(10.dp))
-                        Text(stringResource(finish.nameResource))
-                    }
-                }
+                Text("مستوى الصوت · ${(volume * 100).toInt()}٪", color = Gold, fontWeight = FontWeight.Bold)
+                Slider(
+                    value = volume,
+                    onValueChange = onVolume,
+                    valueRange = 0f..1f
+                )
+                Spacer(Modifier.height(4.dp))
+                SettingChoice(if (felt) "ثيم الخشب" else "ثيم اللباد", true) { onFelt(!felt) }
             }
         },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.done))
-            }
-        }
+        confirmButton = { TextButton(onClick = onDismiss) { Text("تم", color = Gold) } },
+        containerColor = Color(0xFF283229)
     )
-}
-
-private data class VehicleArtwork(val body: ImageBitmap?, val door: ImageBitmap?)
-
-@Composable
-private fun rememberVehicleArtwork(): androidx.compose.runtime.State<VehicleArtwork> {
-    val context = LocalContext.current
-    return produceState(VehicleArtwork(null, null), context) {
-        value = withContext(Dispatchers.IO) {
-            VehicleArtwork(
-                body = loadOptionalArtwork(context, "vehicle/body.png"),
-                door = loadOptionalArtwork(context, "vehicle/door.png")
-            )
-        }
-    }
-}
-
-private fun loadOptionalArtwork(context: Context, fileName: String): ImageBitmap? =
-    try {
-        context.assets.open(fileName).use { stream ->
-            android.graphics.BitmapFactory.decodeStream(stream)?.asImageBitmap()
-        }
-    } catch (_: java.io.FileNotFoundException) {
-        null
-    }
-
-@Composable
-private fun CarArtwork(
-    body: ImageBitmap?,
-    door: ImageBitmap?,
-    finish: CarFinish,
-    isOpen: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val doorRotation by animateFloatAsState(
-        targetValue = if (isOpen) -57f else 0f,
-        animationSpec = tween(520, easing = FastOutSlowInEasing),
-        label = "doorRotation"
-    )
-    Box(modifier) {
-        if (body != null && door != null) {
-            val finishFilter = ColorFilter.tint(finish.color, blendMode = BlendMode.Modulate)
-            Image(
-                bitmap = body,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                colorFilter = finishFilter
-            )
-            Image(
-                bitmap = door,
-                contentDescription = null,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        rotationY = doorRotation
-                        transformOrigin = TransformOrigin(0.63f, 0.52f)
-                        cameraDistance = 13f * density
-                    },
-                colorFilter = finishFilter
-            )
-        } else {
-            Canvas(Modifier.fillMaxSize()) {
-                drawShowroomCar(finish.color)
-            }
-            Canvas(
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        rotationY = doorRotation
-                        transformOrigin = TransformOrigin(0.63f, 0.52f)
-                        cameraDistance = 13f * density
-                    }
-            ) {
-                drawDoor(finish.color)
-            }
-        }
-        if (isOpen) {
-            Box(
-                Modifier
-                    .align(Alignment.Center)
-                    .fillMaxWidth(0.76f)
-                    .height(1.dp)
-                    .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.25f), Color.Transparent)))
-            )
-        }
-    }
-}
-
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawShowroomCar(finish: Color) {
-    val w = size.width
-    val h = size.height
-    val tireY = h * 0.71f
-    val body = Path().apply {
-        moveTo(w * 0.055f, h * 0.64f)
-        cubicTo(w * 0.07f, h * 0.56f, w * 0.1f, h * 0.47f, w * 0.18f, h * 0.44f)
-        lineTo(w * 0.34f, h * 0.39f)
-        cubicTo(w * 0.39f, h * 0.31f, w * 0.43f, h * 0.22f, w * 0.53f, h * 0.22f)
-        lineTo(w * 0.68f, h * 0.22f)
-        cubicTo(w * 0.76f, h * 0.23f, w * 0.82f, h * 0.37f, w * 0.87f, h * 0.43f)
-        lineTo(w * 0.94f, h * 0.47f)
-        cubicTo(w * 0.97f, h * 0.5f, w * 0.98f, h * 0.57f, w * 0.98f, h * 0.65f)
-        lineTo(w * 0.96f, h * 0.73f)
-        lineTo(w * 0.88f, h * 0.75f)
-        cubicTo(w * 0.87f, h * 0.58f, w * 0.79f, h * 0.55f, w * 0.73f, h * 0.56f)
-        cubicTo(w * 0.67f, h * 0.57f, w * 0.65f, h * 0.65f, w * 0.65f, h * 0.73f)
-        lineTo(w * 0.39f, h * 0.73f)
-        cubicTo(w * 0.37f, h * 0.57f, w * 0.29f, h * 0.55f, w * 0.23f, h * 0.56f)
-        cubicTo(w * 0.17f, h * 0.57f, w * 0.15f, h * 0.65f, w * 0.15f, h * 0.73f)
-        lineTo(w * 0.065f, h * 0.72f)
-        close()
-    }
-    drawOval(
-        Brush.radialGradient(
-            listOf(Color(0xC0000000), Color(0x00000000)),
-            center = Offset(w * 0.52f, h * 0.78f),
-            radius = w * 0.47f
-        ),
-        topLeft = Offset(w * 0.05f, h * 0.66f),
-        size = Size(w * 0.91f, h * 0.21f)
-    )
-    drawPath(
-        body,
-        Brush.verticalGradient(
-            listOf(finish.copy(red = (finish.red * 1.6f).coerceAtMost(1f), green = (finish.green * 1.55f).coerceAtMost(1f), blue = (finish.blue * 1.55f).coerceAtMost(1f)), finish, Color(0xFF111419)),
-            startY = h * 0.32f,
-            endY = h * 0.76f
-        )
-    )
-    val glass = Brush.verticalGradient(listOf(Color(0xFF38434C), Color(0xFF111820)), startY = h * 0.24f, endY = h * 0.46f)
-    val windshield = Path().apply {
-        moveTo(w * 0.38f, h * 0.4f)
-        lineTo(w * 0.445f, h * 0.265f)
-        quadraticTo(w * 0.46f, h * 0.24f, w * 0.51f, h * 0.24f)
-        lineTo(w * 0.53f, h * 0.4f)
-        close()
-    }
-    val rearWindow = Path().apply {
-        moveTo(w * 0.55f, h * 0.24f)
-        lineTo(w * 0.67f, h * 0.24f)
-        quadraticTo(w * 0.7f, h * 0.24f, w * 0.72f, h * 0.27f)
-        lineTo(w * 0.8f, h * 0.4f)
-        lineTo(w * 0.57f, h * 0.4f)
-        close()
-    }
-    drawPath(windshield, glass)
-    drawPath(rearWindow, glass)
-    drawLine(Color.White.copy(alpha = 0.17f), Offset(w * 0.35f, h * 0.425f), Offset(w * 0.83f, h * 0.425f), h * 0.006f)
-    drawRoundRect(Color(0xFF080A0D), Offset(w * 0.06f, h * 0.66f), Size(w * 0.91f, h * 0.1f), androidx.compose.ui.geometry.CornerRadius(h * 0.03f))
-    drawRoundRect(Color(0xFF101317), Offset(w * 0.92f, h * 0.53f), Size(w * 0.06f, h * 0.13f), androidx.compose.ui.geometry.CornerRadius(h * 0.02f))
-    drawRoundRect(Color(0xFFE6E1D8), Offset(w * 0.887f, h * 0.49f), Size(w * 0.065f, h * 0.018f), androidx.compose.ui.geometry.CornerRadius(h * 0.01f))
-    drawRoundRect(Color(0xFFC52231), Offset(w * 0.07f, h * 0.49f), Size(w * 0.035f, h * 0.04f), androidx.compose.ui.geometry.CornerRadius(h * 0.01f))
-    drawLine(Color.White.copy(alpha = 0.32f), Offset(w * 0.16f, h * 0.53f), Offset(w * 0.22f, h * 0.53f), h * 0.006f)
-    drawLine(Color.White.copy(alpha = 0.32f), Offset(w * 0.67f, h * 0.53f), Offset(w * 0.72f, h * 0.53f), h * 0.006f)
-    drawCircle(Color(0xFF07090C), h * 0.133f, Offset(w * 0.29f, tireY))
-    drawCircle(Color(0xFF07090C), h * 0.133f, Offset(w * 0.79f, tireY))
-    drawCircle(Color(0xFF555A60), h * 0.091f, Offset(w * 0.29f, tireY), style = Stroke(h * 0.009f))
-    drawCircle(Color(0xFF555A60), h * 0.091f, Offset(w * 0.79f, tireY), style = Stroke(h * 0.009f))
-    drawCircle(Color(0xFF191D22), h * 0.061f, Offset(w * 0.29f, tireY))
-    drawCircle(Color(0xFF191D22), h * 0.061f, Offset(w * 0.79f, tireY))
-    for (wheelX in listOf(w * 0.29f, w * 0.79f)) {
-        drawCircle(Color(0xFF8A8F95), h * 0.014f, Offset(wheelX, tireY))
-        for (spoke in 0..5) {
-            val angle = spoke * PI / 3.0
-            drawLine(
-                Color(0xFF747A82),
-                Offset(wheelX, tireY),
-                Offset(wheelX + cos(angle).toFloat() * h * 0.047f, tireY + sin(angle).toFloat() * h * 0.047f),
-                h * 0.006f
-            )
-        }
-    }
-}
-
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDoor(finish: Color) {
-    val w = size.width
-    val h = size.height
-    val door = Path().apply {
-        moveTo(w * 0.394f, h * 0.425f)
-        lineTo(w * 0.558f, h * 0.425f)
-        lineTo(w * 0.558f, h * 0.656f)
-        quadraticTo(w * 0.555f, h * 0.677f, w * 0.535f, h * 0.681f)
-        lineTo(w * 0.395f, h * 0.675f)
-        close()
-    }
-    drawPath(door, Brush.verticalGradient(listOf(finish.copy(red = (finish.red * 1.65f).coerceAtMost(1f), green = (finish.green * 1.6f).coerceAtMost(1f), blue = (finish.blue * 1.6f).coerceAtMost(1f)), finish, Color(0xFF14171B)), startY = h * 0.42f, endY = h * 0.69f))
-    val doorWindow = Path().apply {
-        moveTo(w * 0.399f, h * 0.414f)
-        lineTo(w * 0.433f, h * 0.286f)
-        quadraticTo(w * 0.438f, h * 0.267f, w * 0.458f, h * 0.266f)
-        lineTo(w * 0.508f, h * 0.266f)
-        quadraticTo(w * 0.524f, h * 0.267f, w * 0.53f, h * 0.284f)
-        lineTo(w * 0.55f, h * 0.414f)
-        close()
-    }
-    drawPath(doorWindow, Brush.verticalGradient(listOf(Color(0xFF3A454E), Color(0xFF111820)), startY = h * 0.26f, endY = h * 0.42f))
-    drawPath(doorWindow, Color.White.copy(alpha = 0.2f), style = Stroke(width = 1.dp.toPx()))
-    drawPath(door, Color.White.copy(alpha = 0.32f), style = Stroke(width = 1.dp.toPx()))
-    drawLine(Color.White.copy(alpha = 0.23f), Offset(w * 0.4f, h * 0.442f), Offset(w * 0.55f, h * 0.442f), h * 0.004f)
-    drawRoundRect(Color(0xFFADB0B3), Offset(w * 0.519f, h * 0.49f), Size(w * 0.029f, h * 0.008f), androidx.compose.ui.geometry.CornerRadius(h * 0.006f))
-    drawLine(Color.Black.copy(alpha = 0.35f), Offset(w * 0.398f, h * 0.652f), Offset(w * 0.551f, h * 0.66f), h * 0.004f)
 }
 
 @Composable
-private fun rememberBatteryLevel(): androidx.compose.runtime.State<Int> {
-    val context = LocalContext.current
-    val batteryLevel = remember(context) { mutableIntStateOf(currentBatteryLevel(context)) }
-    DisposableEffect(context) {
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context?, intent: Intent?) {
-                batteryLevel.intValue = batteryFromIntent(intent)
-            }
-        }
-        ContextCompat.registerReceiver(
-            context,
-            receiver,
-            IntentFilter(Intent.ACTION_BATTERY_CHANGED),
-            ContextCompat.RECEIVER_EXPORTED
-        )
-        onDispose { context.unregisterReceiver(receiver) }
+private fun SettingChoice(text: String, selected: Boolean, onClick: () -> Unit) {
+    Text(
+        text,
+        color = if (selected) Cream else Cream.copy(alpha = 0.76f),
+        fontSize = 13.sp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) Emerald.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.055f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp)
+    )
+}
+
+private fun speak(context: android.content.Context, engine: TextToSpeech?, phrase: String, volume: Float) {
+    val clip = when (phrase) {
+        "السلام عليكم" -> "audio/start.mp3"
+        "ميسا" -> "audio/missa.mp3"
+        "روندا" -> "audio/ronda.mp3"
+        "ترينغا" -> "audio/tringa.mp3"
+        "على سلامتك" -> "audio/end.mp3"
+        else -> null
     }
-    return batteryLevel
-}
-
-private fun currentBatteryLevel(context: Context): Int =
-    batteryFromIntent(context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)))
-
-private fun batteryFromIntent(intent: Intent?): Int {
-    val level = intent?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
-    val scale = intent?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
-    return if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0, 100) else 0
-}
-
-private suspend fun loadLauncherApps(context: Context): List<LauncherApp> {
-    val packageManager = context.packageManager
-    val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-    val activities = if (android.os.Build.VERSION.SDK_INT >= 33) {
-        packageManager.queryIntentActivities(
-            launcherIntent,
-            PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong())
-        )
-    } else {
-        @Suppress("DEPRECATION")
-        packageManager.queryIntentActivities(launcherIntent, PackageManager.MATCH_DEFAULT_ONLY)
+    if (clip != null && playAudioAsset(context, clip, volume)) return
+    engine?.setLanguage(Locale("ar", "MA"))
+    val parameters = android.os.Bundle().apply {
+        putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume.coerceIn(0f, 1f))
     }
-    return activities
-        .map { info ->
-            LauncherApp(
-                label = info.loadLabel(packageManager).toString(),
-                packageName = info.activityInfo.packageName,
-                icon = info.loadIcon(packageManager).toBitmap(96, 96).asImageBitmap()
-            )
-        }
-        .distinctBy { it.packageName }
-        .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
+    engine?.speak(phrase, TextToSpeech.QUEUE_FLUSH, parameters, "ronda-${phrase.hashCode()}")
 }
 
-private fun currentTime(): String =
-    SimpleDateFormat("h:mm", Locale.getDefault()).format(Date())
-
-private object DoorSound {
-    fun play(scope: kotlinx.coroutines.CoroutineScope) {
-        scope.launch(Dispatchers.IO) {
-            val sampleRate = 22_050
-            val samples = (sampleRate * 0.24f).toInt()
-            val pcm = ShortArray(samples)
-            for (index in pcm.indices) {
-                val progress = index.toFloat() / samples
-                val envelope = (1f - progress).coerceAtLeast(0f).pow(1.7f)
-                val frequency = 430f - 280f * progress
-                val swoosh = sin(2.0 * PI * frequency * index / sampleRate).toFloat() * envelope * 0.22f
-                val latchEnvelope = if (progress in 0.73f..0.87f) 1f - kotlin.math.abs(progress - 0.79f) / 0.08f else 0f
-                val latch = sin(2.0 * PI * 105.0 * index / sampleRate).toFloat() * latchEnvelope * 0.38f
-                pcm[index] = ((swoosh + latch).coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort()
-            }
-            val track = AudioTrack.Builder()
+private fun playCardSfx(context: android.content.Context, capture: Boolean, volume: Float) {
+    if (playAudioAsset(context, if (capture) "audio/capture.wav" else "audio/slide.wav", volume)) return
+    Thread {
+        val sampleRate = 22_050
+        val duration = if (capture) 0.16f else 0.095f
+        val sampleCount = (sampleRate * duration).toInt()
+        val random = Random.Default
+        val samples = ShortArray(sampleCount) { index ->
+            val progress = index.toFloat() / sampleCount
+            val envelope = (1f - progress).coerceAtLeast(0f).pow(3f)
+            val noise = (random.nextFloat() * 2f - 1f) * envelope *
+                if (progress < 0.2f || capture && progress in 0.55f..0.72f) 0.34f else 0.1f
+            val thump = sin(2.0 * PI * (if (capture) 175.0 else 265.0) * index / sampleRate).toFloat() *
+                envelope * if (capture) 0.42f else 0.18f
+            ((noise + thump).coerceIn(-1f, 1f) * volume.coerceIn(0f, 1f) * Short.MAX_VALUE).toInt().toShort()
+        }
+        val track = try {
+            AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                        .setUsage(AudioAttributes.USAGE_GAME)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build()
                 )
                 .setAudioFormat(
                     AudioFormat.Builder()
-                        .setSampleRate(sampleRate)
                         .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(sampleRate)
                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                         .build()
                 )
-                .setBufferSizeInBytes(pcm.size * 2)
+                .setBufferSizeInBytes(samples.size * 2)
                 .setTransferMode(AudioTrack.MODE_STATIC)
                 .build()
-            try {
-                track.write(pcm, 0, pcm.size)
-                track.play()
-                delay(280)
-                track.stop()
-            } finally {
-                track.release()
-            }
+        } catch (error: IllegalArgumentException) {
+            android.util.Log.w("RondaAudio", "Could not create card sound", error)
+            return@Thread
+        } catch (error: IllegalStateException) {
+            android.util.Log.w("RondaAudio", "Could not create card sound", error)
+            return@Thread
         }
+        try {
+            track.write(samples, 0, samples.size)
+            track.play()
+            Thread.sleep((duration * 1_000).toLong() + 25)
+        } catch (error: IllegalStateException) {
+            android.util.Log.w("RondaAudio", "Could not play synthesized card sound", error)
+        } finally {
+            track.release()
+        }
+    }.start()
+}
+
+private fun playAudioAsset(context: android.content.Context, path: String, volume: Float): Boolean {
+    val assetName = path.substringAfterLast('/')
+    if (context.assets.list("audio")?.contains(assetName) != true) return false
+    val descriptor = try {
+        context.assets.openFd(path)
+    } catch (error: java.io.IOException) {
+        android.util.Log.w("RondaAudio", "Could not open audio asset $path", error)
+        return false
+    }
+    val player = MediaPlayer()
+    return try {
+        player.setDataSource(
+            descriptor.fileDescriptor,
+            descriptor.startOffset,
+            descriptor.length
+        )
+        player.setOnCompletionListener { it.release() }
+        player.setVolume(volume.coerceIn(0f, 1f), volume.coerceIn(0f, 1f))
+        player.setOnErrorListener { mediaPlayer, _, _ ->
+            mediaPlayer.release()
+            true
+        }
+        player.prepareAsync()
+        true
+    } catch (error: java.io.IOException) {
+        player.release()
+        android.util.Log.w("RondaAudio", "Could not play audio asset $path", error)
+        false
+    } catch (error: IllegalArgumentException) {
+        player.release()
+        android.util.Log.w("RondaAudio", "Could not play audio asset $path", error)
+        false
+    } catch (error: IllegalStateException) {
+        player.release()
+        android.util.Log.w("RondaAudio", "Could not play audio asset $path", error)
+        false
+    } finally {
+        descriptor.close()
     }
 }

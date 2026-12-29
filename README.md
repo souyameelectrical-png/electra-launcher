@@ -1,31 +1,30 @@
-# Electra Launcher
+# الروندة (Ronda)
 
-A native Kotlin/Compose Android HOME app with a dark vehicle showroom, animated
-side door, installed-app grid, app search, and optional sound and finish settings.
+A portrait-first Moroccan Ronda card game for Android, built with Kotlin and
+Jetpack Compose. The table uses the 40-card Spanish deck: ranks 1–7, 10, 11,
+and 12 in Oros, Copas, Espadas, and Bastos.
 
-## Open and run
+## Play
 
-Open this directory in Android Studio (Android Gradle Plugin 8.7.3, JDK 17+,
-Android SDK Platform 35), sync Gradle, then run the `app` configuration on a
-device or emulator (Android 8.0+). The app drawer displays **Electra** with its
-launcher icon. Tap **Set as home** to request the Android Home role on Android
-10+, or open Home settings on older Android versions. You can also select
-Electra from the system's Home app settings. English and Arabic follow the
-device or app language; Android 13+ exposes the app-language picker in system
-settings.
+Open the app and tap one of your three cards to play it. A card captures a
+matching rank and any consecutive ascending cards on the table (for example,
+a 5 captures a 5, 6, and 7). If there is no match, it stays on the table.
+Rounds deal three cards to each player at a time. Scores carry between rounds
+until the configured 41- or 61-point target is reached.
 
-## Vehicle assets
+The settings menu offers casual and tactical deterministic AI, local
+pass-and-play, a wood or green-felt table, and both target scores. The rules
+dialog explains the Ronda, Tringa, Minta, Missa, and last-capture bonuses.
+Arabic Darija labels, optional device text-to-speech callouts, haptic card
+feedback, a volume slider, a turn-history drawer, and rematch controls are
+included. Optional voice clips and slide/capture effects can be supplied in
+`app/src/main/assets/audio/`; synthesized audio is used when clips are absent.
 
-Place original transparent PNG layers in `app/src/main/assets/vehicle/`:
+## Build
 
-* `body.png`: vehicle with the near-side front door removed.
-* `door.png`: the isolated door, aligned to the body.
+Open this directory in Android Studio with Android Gradle Plugin 8.7.3, JDK
+17+, and Android SDK Platform 35, then run the `app` configuration. The debug
+APK can also be built with Gradle 8.9 using `gradle --no-daemon assembleDebug`.
 
-Both images must have identical canvas dimensions and alignment. Until both
-files are supplied, the launcher renders its built-in vector-style vehicle.
-The opening animation rotates the door layer in 3D; it does not require a 3D
-engine or a third-party model library.
-
-The door sound is synthesized locally. No microphone or storage permissions,
-ads, or network access are used. A narrow `<queries>` declaration allows
-enumerating launchable apps without requesting `QUERY_ALL_PACKAGES`.
+The rules and deterministic move evaluation live in
+`app/src/main/java/com/electra/launcher/engine/RondaRules.kt`.

@@ -1,18 +1,3 @@
 <resources>
-    <string name="app_name">إلكترا</string>
-    <string name="open_car">اضغط على السيارة لفتحها</string>
-    <string name="search_apps">البحث عن التطبيقات</string>
-    <string name="no_apps">لا توجد تطبيقات مطابقة</string>
-    <string name="loading_apps">جارٍ تحميل التطبيقات…</string>
-    <string name="settings">الإعدادات</string>
-    <string name="sound">صوت الباب</string>
-    <string name="car_color">لون السيارة</string>
-    <string name="done">تم</string>
-    <string name="black">أسود لامع</string>
-    <string name="pearl">لؤلؤي</string>
-    <string name="graphite">رمادي فحمي</string>
-    <string name="burgundy">عنابي</string>
-    <string name="unable_to_launch">تعذّر فتح %1$s</string>
-    <string name="set_as_home">تعيين كشاشة رئيسية</string>
-    <string name="home_settings_unavailable">تعذّر فتح إعدادات الشاشة الرئيسية</string>
+    <string name="app_name">الروندة</string>
 </resources>
