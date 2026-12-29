@@ -57,8 +57,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.awaitDispose
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -394,6 +394,7 @@ private fun SearchBox(
     onValueChange: (String) -> Unit,
     onSearch: () -> Unit
 ) {
+    val keyboard = LocalSoftwareKeyboardController.current
     Surface(
         color = Color.White.copy(alpha = 0.075f),
         shape = RoundedCornerShape(16.dp),
@@ -447,7 +448,7 @@ private fun SettingsButton(onClick: () -> Unit) {
             .size(42.dp)
             .clip(CircleShape)
             .background(Color.White.copy(alpha = 0.075f))
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
             .semantics {
                 contentDescription = label
                 role = Role.Button
@@ -789,10 +790,11 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDoor(finish: Co
 @Composable
 private fun rememberBatteryLevel(): androidx.compose.runtime.State<Int> {
     val context = LocalContext.current
-    return produceState(initialValue = currentBatteryLevel(context), context) {
+    val batteryLevel = remember(context) { mutableIntStateOf(currentBatteryLevel(context)) }
+    DisposableEffect(context) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
-                value = batteryFromIntent(intent)
+                batteryLevel.intValue = batteryFromIntent(intent)
             }
         }
         ContextCompat.registerReceiver(
@@ -801,8 +803,9 @@ private fun rememberBatteryLevel(): androidx.compose.runtime.State<Int> {
             IntentFilter(Intent.ACTION_BATTERY_CHANGED),
             ContextCompat.RECEIVER_EXPORTED
         )
-        awaitDispose { context.unregisterReceiver(receiver) }
+        onDispose { context.unregisterReceiver(receiver) }
     }
+    return batteryLevel
 }
 
 private fun currentBatteryLevel(context: Context): Int =
